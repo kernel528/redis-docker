@@ -1,4 +1,4 @@
-FROM kernel528/alpine:3.24.4_1
+FROM kernel528/alpine:3.25.1_1
 MAINTAINER Joe Sanders - inspired by https://github.com/goodsmileduck/redis-cli/Dockerfile
 
 # Set User to be root
@@ -74,8 +74,14 @@ RUN set -eux; \
 		xz; \
 	fi; \
 	\
-# install required python packages for RedisJSON module
-	pip install -q --upgrade setuptools &&  pip install -q --upgrade pip && PIP_BREAK_SYSTEM_PACKAGES=1 pip install -q addict toml jinja2 ramp-packer ;\
+# Install module build tools without modifying Alpine's managed Python.
+	if [ "$BUILD_WITH_MODULES" = "yes" ]; then \
+		python3 -m venv /tmp/redis-build-venv; \
+		export PATH="/tmp/redis-build-venv/bin:$PATH"; \
+		pip install -q --upgrade setuptools; \
+		pip install -q --upgrade pip; \
+		pip install -q addict toml jinja2 ramp-packer; \
+	fi; \
 	wget -O redis.tar.gz "$REDIS_DOWNLOAD_URL"; \
 	echo "$REDIS_DOWNLOAD_SHA *redis.tar.gz" | sha256sum -c -; \
 	mkdir -p /usr/src/redis; \
@@ -132,6 +138,7 @@ RUN set -eux; \
 	\
 	make -s -C /usr/src/redis distclean; \
 	rm -r /usr/src/redis; \
+	rm -rf /tmp/redis-build-venv; \
 	\
 	runDeps="$( \
 		scanelf --needed --nobanner --format '%n#p' --recursive /usr/local \
